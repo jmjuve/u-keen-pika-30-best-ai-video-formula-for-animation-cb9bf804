@@ -12,9 +12,12 @@ import os
 import sys
 
 # Gate (competition.yaml): /output/entry.txt must be UTF-8 text of
-# 1 to 1000 characters, not only white space.
+# 1 to 1000 characters, not only white space. The byte gate is the same
+# bound applied to the UTF-8 encoding, so a multibyte-heavy entry that
+# fits the char count cannot slip past the gate.
 MIN_CHARS = 1
 MAX_CHARS = 1000
+MAX_BYTES = 1000
 
 # Entry, built from named parts so every lock stays explicit.
 HEADER = "LOCK-3 FORMULA"
@@ -71,13 +74,31 @@ def validate(entry):
         raise ValueError(
             f"entry is {len(entry)} chars, gate is {MIN_CHARS}-{MAX_CHARS}"
         )
-    entry.encode("utf-8")  # must round-trip as UTF-8
-    if len(entry.encode("utf-8")) > 4096:
-        raise ValueError("entry too long in UTF-8 bytes")
+    encoded = entry.encode("utf-8")  # must round-trip as UTF-8
+    if len(encoded) > MAX_BYTES:
+        raise ValueError(
+            f"entry is {len(encoded)} UTF-8 bytes, gate is {MAX_BYTES}"
+        )
     # The brief wants all three locks named, plus the Milo example.
     for token in ("Character:", "Sound:", "Look:", "Milo:", "seed 42"):
         if token not in entry:
             raise ValueError(f"entry must name {token}")
+    # The formula is only usable if every structural element is present:
+    # the prompt template with all five placeholders, and the workflow,
+    # tool chain and carry-over sections that apply it scene by scene.
+    for token in (
+        "Template:",
+        "[STYLE]",
+        "[SHEET]",
+        "[ACTION]",
+        "[LIGHT]",
+        "[SOUND]",
+        "Workflow:",
+        "Tools:",
+        "Carry:",
+    ):
+        if token not in entry:
+            raise ValueError(f"entry must include formula element {token}")
     return entry
 
 
